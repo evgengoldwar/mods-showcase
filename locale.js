@@ -16,6 +16,9 @@ const pic=id=>'img/'+shotPath(id);
 const previewSrc=id=>'previews/'+shotPath(id);
 const clipSrc=id=>(language==='en'?'img/en/':'img/')+id+'.mp4';
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
+// Use the same breakpoints for touch controls, frame fitting and the renderer.
+const handheld=matchMedia('(pointer:coarse),(max-width:779px),(max-aspect-ratio:5/6),(max-height:520px)');
+const upright=matchMedia('(max-aspect-ratio:7/6)');
 const motion=()=>calm.matches?'instant':'smooth';
 function animate(el,frames,duration=420,delay=0){
  if(!calm.matches)return el.animate(frames,{duration,delay,easing:'cubic-bezier(.15,.72,.24,1)',fill:'backwards'})
@@ -29,8 +32,9 @@ const labels={
  helper:['Lead assistant & tester','Главный помощник и тестер'],support:['Community support','Помощь и поддержка'],
  language:['Language','Язык'],openMod:['Open a mod','Открыть мод'],touch:['[ Open mod ]','[ Открыть мод ]'],
  screenshots:['Screenshots','Скриншоты'],full:['View full screenshot','Посмотреть кадр целиком'],choose:['Choose a screenshot','Выбрать скриншот'],
+ previousShot:['Previous screenshot','Предыдущий скриншот'],nextShot:['Next screenshot','Следующий скриншот'],
  back:['Back to mods','Вернуться к модам'],details:['Mod details','О моде'],clip:['Watch launch','Смотреть запуск'],close:['Close','Закрыть'],
- video:['GTNHTweaks launch sequence','Запуск игры с GTNHTweaks'],installJump:['Installation & download','Установка и скачивание'],
+ video:['GTNHTweaks launch sequence','Запуск игры с GTNHTweaks'],movie:['Video','Видео'],installJump:['Installation & download','Установка и скачивание'],
  reference:['Reference','Справочник'],features:['All features','Все возможности'],
  expand:['[ Expand all ]','[ Раскрыть всё ]'],collapse:['[ Collapse all ]','[ Свернуть всё ]'],
  quick:['Quick start','Быстрый старт'],installation:['Installation','Установка'],controls:['Controls','Управление'],
@@ -89,6 +93,13 @@ function applyLocale(code,withEffects=false){
  }
 }
 function initLanguage(){
+ function layout(){
+  const root=document.documentElement;
+  if(handheld.matches)root.dataset.mobile=upright.matches?'portrait':'landscape';
+  else delete root.dataset.mobile
+ }
+ layout();
+ handheld.addEventListener('change',layout);upright.addEventListener('change',layout);
  applyLocale(language);
  $$('[data-lang]').forEach(el=>el.onclick=()=>{
   if(el.dataset.lang!==language)applyLocale(el.dataset.lang,true)

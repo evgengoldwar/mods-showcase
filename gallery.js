@@ -1,5 +1,5 @@
 'use strict';
-// A single native scroll position drives the frames, the vertical slider and the rewind.
+// The scroll position drives the frames, slider, touch navigation and rewind.
 const gallery=(()=>{
  const root=$('#gallery'),stage=$('#stage'),art=$('#photograph'),layers=$$('.image-layer');
  const input=$('#scrub'),rail=$('.rail'),ticks=$('#ticks'),caption=$('#caption'),group=$('#chapter-name');
@@ -21,18 +21,18 @@ const gallery=(()=>{
   'tweaks-crumble':[.508,0]
  };
  const cache=new Map(),previews=new Map();
- let previewLoad=Promise.resolve();
- function bufferPreviews(){
-  previews.clear();
-  const queue=[];
-  // Only the active mod has a low-resolution rewind buffer. Reuse repeated frames.
-  for(const {id} of shots){
-   if(previews.has(id))continue;
-   const img=new Image();img.decoding='async';img.fetchPriority='low';
-   img.src=previewSrc(id);previews.set(id,img);
-   queue.push(img.decode().catch(()=>{}))
-  }
-  previewLoad=Promise.all(queue)
+ let previewLoad=null,settle=0;
+ function thumbnail(id,priority='low'){
+  if(previews.has(id))return previews.get(id);
+  const img=new Image();img.decoding='async';img.fetchPriority=priority;
+  img.src=previewSrc(id);previews.set(id,img);
+  return img
+ }
+ function bufferPreviews(end=shots.length-1){
+  if(previewLoad)return previewLoad;
+  const ids=new Set(shots.slice(0,end+1).map(f=>f.id));
+  previewLoad=Promise.all([...ids].map(id=>thumbnail(id).decode().catch(()=>{})));
+  return previewLoad
  }
  function request(i){
   if(!shots[i])return null;
@@ -44,6 +44,23 @@ const gallery=(()=>{
   return cache.get(id)
  }
  function warm(index){
+  clearTimeout(settle);
+  if(handheld.matches){
+   // Swiping through the small images must not queue a full-size download
+   // for every frame we pass. Only upgrade the one the reader stops on.
+   const stamp=seq,id=shots[index].id;
+   for(const key of cache.keys())if(key!==id)cache.delete(key);
+   if(document.body.classList.contains('immersed'))return;
+   for(const n of [index-1,index+1])if(shots[n])thumbnail(shots[n].id);
+   settle=setTimeout(()=>{
+    if(stamp!==seq||!model)return;
+    const image=request(index);
+    image.decode().then(()=>{
+     if(stamp===seq&&displayed===index)saw().src=image.src
+    }).catch(()=>{})
+   },180);
+   return
+  }
   const wanted=[0,1,-1,2],keep=new Set([shots[0].id]);
   for(const delta of wanted){
    const image=request(index+delta);
@@ -53,6 +70,11 @@ const gallery=(()=>{
  }
  function measure(){
   width=stage.clientWidth;height=stage.clientHeight;
+  const controls=handheld.matches?$('#screen-actions'):$('#legend');
+  if(clip.parentElement!==controls){
+   if(handheld.matches)controls.insertBefore(clip,$('#jump'));else controls.append(clip)
+  }
+  input.setAttribute('aria-orientation',handheld.matches?'horizontal':'vertical');
   const unit=Math.round(clamp(window.innerHeight*.39,205,490));
   // Browser chrome can expand or collapse on a touch scroll. Keep each stop in place.
   if(!stride||Math.abs(unit-stride)>60)stride=unit;
@@ -60,19 +82,44 @@ const gallery=(()=>{
   root.style.setProperty('--travel',travel+'px');
   layers.forEach(l=>{if(!l.hidden&&l.dataset.id)fit(l,l.dataset.id)})
  }
+ // Downsample once to a tiny colour field. It scales behind uncut menus
+ // without a full-screen blur pass or a second set of legible HUD labels.
+ function backdrop(layer,id,full){
+  const back=layer.firstElementChild;
+  let tint=layer.querySelector('canvas');
+  back.hidden=full||handheld.matches;
+  if(tint)tint.hidden=full||!handheld.matches;
+  if(full)return;
+  if(!handheld.matches){back.src=previewSrc(id);return}
+  if(!tint){
+   tint=document.createElement('canvas');tint.width=16;tint.height=9;
+   tint.className='tint';tint.setAttribute('aria-hidden','true');
+   back.after(tint)
+  }
+  if(tint.dataset.shot===previewSrc(id))return;
+  const image=thumbnail(id),url=previewSrc(id);
+  const draw=()=>{
+   if(tint.hidden||!image.naturalWidth||layer.dataset.id!==id||url!==previewSrc(id))return;
+   const ctx=tint.getContext('2d');ctx.imageSmoothingQuality='medium';
+   ctx.drawImage(image,0,0,tint.width,tint.height);tint.dataset.shot=url
+  };
+  if(image.naturalWidth)draw();else image.decode().then(draw).catch(()=>{})
+ }
  function fit(layer,id){
-  const img=layer.lastElementChild,back=layer.firstElementChild;
+  const img=layer.lastElementChild;
   const aspect=id==='base'?8704/6400:16/9,ratio=width/height;
   // HUD elements run right to the edge of many captures. Keep those edges in view.
   const scenery=/^map-(grove|rock|detail|orbit)|^tweaks-(crumble|rain|drop)/.test(id);
   const [focus,span]=focal[id]||[.5,1];
   const allowCrop=scenery||focal[id]?1.45:1.115;
   const full=ratio<aspect?aspect/ratio<=allowCrop||!span:ratio/aspect<=(scenery?1.38:1.075);
-  const w=full?Math.max(width,aspect*height):Math.min(width/span,aspect*height*(ratio>aspect?1:.82));
+  const portrait=handheld.matches&&upright.matches;
+  const room=Math.max(height*.46,height-255);
+  const w=full?Math.max(width,aspect*height):Math.min(width/span,aspect*(portrait?room:height*(ratio>aspect?1:.82)));
   img.style.width=w+'px';img.style.height=(w/aspect)+'px';
+  img.style.top=portrait&&!full?Math.round(height*.435)+'px':'50%';
   img.style.left=(w<=width?width/2:clamp(width/2+w*(.5-focus),width-w/2,w/2))+'px';
-  back.hidden=full;
-  if(!full)back.src=previewSrc(id)
+  backdrop(layer,id,full)
  }
  function stopClip(){
   if(player.hidden)return;
@@ -106,19 +153,24 @@ const gallery=(()=>{
  function reveal(i,mode,source){
   const frame=shots[i],dir=i>displayed?1:-1,from=layers[front],to=layers[1-front];
   const now=performance.now(),fast=now-lastSwitch<165;
-  const regular=mode==='scroll'&&!calm.matches&&displayed>=0;
+  const regular=(mode==='scroll'||mode==='swipe')&&!calm.matches&&displayed>=0;
   clearLayer(from);clearLayer(to);
   to.dataset.id=frame.id;to.hidden=false;to.style.zIndex=1;from.style.zIndex=0;
   const photo=to.lastElementChild;photo.src=source;photo.alt=frame.caption;
   fit(to,frame.id);
-  if(regular){
+  if(regular&&handheld.matches){
+   const shift=mode==='swipe'?(dir*12)+'%,0':'0,'+(dir*6)+'%';
+   const sweep=to.animate([{opacity:.08,transform:'translate3d('+shift+',0) scale(1.025)'},{opacity:1,transform:'none'}],
+    {duration:fast?155:315,easing:'cubic-bezier(.16,.71,.24,1)'});
+   sweep.onfinish=()=>{if(layers[front]!==from)from.hidden=true}
+  }else if(regular){
    const duration=fast?245:520;
    const sweep=to.animate([{clipPath:mask(106,dir)},{clipPath:mask(-23,dir)}],
      {duration,easing:'cubic-bezier(.27,.65,.14,1)'});
    photo.animate([{transform:'scale(1.075) translateY('+(dir*1.6)+'%)',filter:'brightness(1.25) saturate(.8)'},{transform:'none',filter:'none'}],
      {duration:duration+150,easing:'cubic-bezier(.18,.67,.22,1)'});
    sweep.onfinish=()=>{if(layers[front]!==from)from.hidden=true}
-  }else if(mode==='reverse'&&!calm.matches&&displayed>=0){
+  }else if(mode==='reverse'&&!handheld.matches&&!calm.matches&&displayed>=0){
    const pulse=to.animate([{opacity:.68,transform:'translateY(-1.6%) scale(1.05)'},{opacity:1,transform:'none'}],{duration:52/REWIND_RATE,easing:'ease-out'});
    pulse.onfinish=()=>{if(layers[front]!==from)from.hidden=true}
   }else from.hidden=true;
@@ -135,10 +187,11 @@ const gallery=(()=>{
   i=clamp(i,0,shots.length-1);
   if(i===current&&mode!=='instant')return;
   const stamp=++seq;
-  stopClip();current=i;const f=shots[i],preview=previews.get(f.id);
+  stopClip();current=i;const f=shots[i],preview=handheld.matches?thumbnail(f.id,'high'):previews.get(f.id);
   const small=mode==='reverse'&&i>0&&preview?.naturalWidth;
-  const image=small?preview:request(i);
+  const image=handheld.matches?(cache.get(f.id)||preview):(small?preview:request(i));
   $('#current-shot').textContent=pad(i+1);input.value=i;
+  $('#step-back').disabled=i===0;$('#step-next').disabled=i===shots.length-1;
   input.setAttribute('aria-valuetext',(i+1)+' / '+shots.length+' · '+f.caption);
   rail.style.setProperty('--pos',(i/(shots.length-1)*100)+'%');
   Array.from(ticks.children).forEach((el,k)=>el.classList.toggle('past',k<=current));
@@ -150,12 +203,13 @@ const gallery=(()=>{
     if(stamp!==seq)return;
     if(placeholder)layers[front].lastElementChild.src=image.src;
     else reveal(i,mode,image.src)
-   }).catch(()=>{if(stamp===seq&&!placeholder)reveal(i,mode,image.src)})
+   }).catch(()=>{if(stamp===seq&&!placeholder)reveal(i,mode,handheld.matches?pic(f.id):image.src)})
   }
   if(mode!=='reverse')warm(i)
  }
  function build(m,index){
   seq++;model=m;stage.dataset.project=m.id;current=displayed=-1;cache.clear();stride=0;
+  clearTimeout(settle);previews.clear();previewLoad=null;
   layers.forEach(el=>{clearLayer(el);el.hidden=true;el.removeAttribute('data-id')});
   const list=[];
   model.chapters.forEach(([title,desc,frames],ch)=>frames.forEach(([id,caption,video],fr)=>{
@@ -170,7 +224,7 @@ const gallery=(()=>{
   input.max=shots.length-1;
   rail.style.setProperty('--length',Math.min(460,Math.max(145,shots.length*23))+'px');
   ticks.innerHTML=shots.map((f,k)=>'<i'+(!k||shots[k-1].ch!==f.ch?' class="group"':'')+'></i>').join('');
-  measure();bufferPreviews();show(0,'instant')
+  measure();if(!handheld.matches)bufferPreviews();show(0,'instant')
  }
  function position(y=window.scrollY,mode='scroll'){
   if(!shots.length)return;
@@ -188,36 +242,84 @@ const gallery=(()=>{
   if(location.hash!==fragment)history.replaceState(null,'',fragment)
  }
  input.oninput=()=>seek(+input.value);
+ $('#step-back').onclick=()=>seek(current-1,'swipe');
+ $('#step-next').onclick=()=>seek(current+1,'swipe');
  input.onkeydown=e=>{
   const delta={ArrowDown:1,ArrowRight:1,ArrowLeft:-1,ArrowUp:-1,PageDown:1,PageUp:-1}[e.key];
   if(delta){e.preventDefault();seek(current+delta)}
  };
  function frameFor(key){return Math.max(0,shots.findIndex(f=>f.key===key))}
  function dispose(){
-  stopClip();seq++;cache.clear();previews.clear();previewLoad=Promise.resolve();model=null;shots=[];
+  stopClip();seq++;clearTimeout(settle);cache.clear();previews.clear();previewLoad=null;model=null;shots=[];
   layers.forEach(l=>{clearLayer(l);l.hidden=true;l.querySelectorAll('img').forEach(img=>img.removeAttribute('src'))})
  }
  const saw=()=>layers[front].lastElementChild;
  function target(){return saw().getBoundingClientRect()}
  function ready(rate=1){return Promise.race([saw().decode().catch(()=>{}),new Promise(r=>setTimeout(r,420/rate))])}
- function zoom(value){
+ function zoom(value,point){
   const z=typeof value==='boolean'?value:!vp.classList.contains('zoomed');
+  const img=vp.firstElementChild;
+  let x=.5,y=.5;
+  if(z&&point?.focus){[x,y]=point.focus}
+  else if(z&&point&&img?.naturalWidth){
+   const box=vp.getBoundingClientRect();
+   const scale=Math.min(box.width/img.naturalWidth,box.height/img.naturalHeight);
+   x=clamp(.5+(point.clientX-box.x-box.width/2)/(scale*img.naturalWidth));
+   y=clamp(.5+(point.clientY-box.y-box.height/2)/(scale*img.naturalHeight))
+  }
   vp.classList.toggle('zoomed',z);$('#zoom').textContent=t(z?'fit':'zoom');
-  if(z){vp.scrollLeft=(vp.scrollWidth-vp.clientWidth)/2;vp.scrollTop=(vp.scrollHeight-vp.clientHeight)/2}
+  if(z){vp.scrollLeft=vp.scrollWidth*x-vp.clientWidth/2;vp.scrollTop=vp.scrollHeight*y-vp.clientHeight/2}
  }
- function viewer(i){
+ function viewer(i,focus){
   if(!dialog.open){closing=false;dialog.showModal()}
   preview=(i+shots.length)%shots.length;
   const f=shots[preview];zoom(false);$('#view-title').textContent=f.caption;
   $('#page').textContent=(preview+1)+' / '+shots.length;
-  const img=new Image();img.alt=f.caption;img.src=pic(f.id);img.draggable=false;img.onclick=()=>zoom();
-  vp.replaceChildren(img);animate(img,[{opacity:.3,scale:'.985'},{opacity:1,scale:'1'}],250)
+  const img=new Image();img.alt=f.caption;img.src=pic(f.id);img.draggable=false;img.onclick=e=>zoom(undefined,e);
+  vp.replaceChildren(img);
+  if(focus){
+   const enlarge=()=>{if(dialog.open&&img===vp.firstElementChild)zoom(true,{focus})};
+   if(img.naturalWidth)enlarge();else img.onload=enlarge
+  }
+  animate(img,[{opacity:.3,scale:'.985'},{opacity:1,scale:'1'}],250)
  }
- $('#enlarge').onclick=art.onclick=()=>viewer(current);
+ $('#enlarge').onclick=()=>viewer(current);
+ art.onclick=e=>{
+  const box=target();
+  const fitted=handheld.matches&&upright.matches&&box.width<=width+1;
+  const hit=e.detail&&e.clientY>=box.top&&e.clientY<=box.bottom;
+  const focus=fitted&&hit?[(e.clientX-box.left)/box.width,(e.clientY-box.top)/box.height]:null;
+  viewer(current,focus)
+ };
  $('#prev').onclick=()=>viewer(preview-1);$('#next').onclick=()=>viewer(preview+1);
  $('#zoom').onclick=()=>zoom();dialog.querySelector('button').onclick=()=>dialog.close();
- let start=0;vp.ontouchstart=e=>start=e.touches[0].clientX;
- vp.ontouchend=e=>{const d=e.changedTouches[0].clientX-start;if(!e.touches.length&&Math.abs(d)>65&&!vp.classList.contains('zoomed'))viewer(preview+(d>0?-1:1))};
+ // Native vertical scrolling and pinch zoom always have priority. A horizontal
+ // gesture changes one frame and consumes just the click from that gesture.
+ function swipe(el,step){
+  let start=null,swiped=false;
+  el.addEventListener('pointerdown',e=>{
+   swiped=false;start=null;
+   if(!e.isPrimary||e.button!==0||window.visualViewport?.scale>1.01||
+      (el===art&&!handheld.matches)||el.classList.contains('zoomed'))return;
+   start={x:e.clientX,y:e.clientY,id:e.pointerId};
+   e.target.setPointerCapture?.(e.pointerId)
+  });
+  el.addEventListener('pointercancel',()=>start=null);
+  el.addEventListener('pointerup',e=>{
+   if(start?.id!==e.pointerId)return;
+   const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;
+   if(Math.abs(dx)<Math.max(34,Math.abs(dy)*1.5))return;
+   swiped=true;step(dx<0?1:-1)
+  });
+  el.addEventListener('click',e=>{
+   if(swiped&&e.detail){e.preventDefault();e.stopImmediatePropagation();swiped=false}
+  },true)
+ }
+ swipe(art,d=>{
+  if(current+d>=shots.length)$('#jump').click();
+  else seek(current+d,'swipe')
+ });
+ swipe(vp,d=>viewer(preview+d));
  dialog.onclose=()=>{vp.replaceChildren();if(!closing&&model&&current!==preview)seek(preview,'instant')};
  function close(){if(dialog.open){closing=true;dialog.close()}stopClip()}
  function keys(e){
@@ -249,7 +351,7 @@ const gallery=(()=>{
  return {build,seek,measure,position,ready,target,close,dispose,keys,frameFor,savePosition,
   get at(){return current},get frames(){return shots},get end(){return travel},get step(){return stride},
   get lightbox(){return dialog.open},get playing(){return !player.hidden},
-  prepareReverse(){return previewLoad},
+  prepareReverse(){return bufferPreviews(current)},
   reverseTo(i){scrollTo({top:i*stride,behavior:'instant'});show(i,'reverse')}
  }
 })();

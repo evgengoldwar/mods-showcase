@@ -49,7 +49,7 @@ function render(i){
   const k=gallery.frames.findIndex(f=>f.ch===ch&&f.fr===0),f=gallery.frames[k];
   h3.textContent=title;copy.textContent=desc;
   a.href=address('gallery',f.key);a.setAttribute('aria-label',t('screenshots')+' · '+title);
-  const thumb=new Image();thumb.decoding='async';thumb.alt=f.caption;thumb.src=previewSrc(f.id);
+  const thumb=new Image();thumb.decoding='async';thumb.loading='lazy';thumb.alt=f.caption;thumb.src=previewSrc(f.id);
   a.append(thumb);a.insertAdjacentHTML('beforeend',icon('expand'));
   intercept(a,()=>{gallery.seek(k,'instant');$('#stage').focus({preventScroll:true})});
   box.append(h3,a,copy);chapters.append(box)
@@ -201,7 +201,7 @@ async function goHome(write=true){
  document.documentElement.classList.remove('locked');
  const b=$('#hotspots').children[mod];
  b.focus({preventScroll:true});
- if(matchMedia('(max-width:779px),(max-aspect-ratio:5/6),(pointer:coarse)').matches)wallScene.rest();
+ if(handheld.matches)wallScene.rest();
  if(b.getBoundingClientRect().bottom>innerHeight)b.scrollIntoView({behavior:'instant',block:'center'});
  syncRoute()
 }
