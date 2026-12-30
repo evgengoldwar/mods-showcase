@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050809">
+<title>GTNH Mods · EvgenWarGold</title>
+<meta name="description" content="Seven Minecraft 1.7.10 mods by EvgenWarGold. Explore GT New Horizons with 3D maps, GregTech overlays, AE2 tools and performance profiling.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/DepartureMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="releases.js" defer></script>
+<script src="mods.js" defer></script>
+<script src="icons.js" defer></script>
+<script src="features.js" defer></script>
+<script src="english.js" defer></script>
+<script src="locale.js" defer></script>
+<script src="fracture.js" defer></script>
+<script src="gallery.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true">
+<symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .7a11.6 11.6 0 0 0-3.66 22.61c.58.1.79-.25.79-.56v-2.16c-3.23.7-3.91-1.37-3.91-1.37-.52-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.77 2.71 1.26 3.38.96.11-.75.41-1.26.74-1.55-2.58-.3-5.3-1.29-5.3-5.74 0-1.27.46-2.3 1.2-3.12-.12-.29-.52-1.47.12-3.07 0 0 .99-.32 3.2 1.19a11.2 11.2 0 0 1 5.84 0c2.21-1.51 3.19-1.19 3.19-1.19.64 1.6.24 2.78.12 3.07a4.49 4.49 0 0 1 1.2 3.12c0 4.46-2.72 5.44-5.31 5.73.42.36.79 1.07.79 2.16v3.18c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 3v18l15-9z"/></symbol>
+<symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="1.5" width="14" height="21" rx="7"/><path d="M12 5v5"/></symbol>
+<symbol id="get" viewBox="0 0 24 24"><path d="M5 4H3v16h18V4h-2M7 4h10v9H7zM8 17h8"/></symbol>
+<symbol id="rewind" viewBox="0 0 24 24"><path d="M12 5 2 12l10 7V5Zm10 0-10 7 10 7V5Z" fill="currentColor" stroke="none"/></symbol>
+</svg>
+
+<main id="wall" data-label="wall" aria-label="Mod selection">
+  <canvas id="surface" aria-hidden="true"></canvas>
+  <div class="wall-ui" id="top-rack">
+    <h1 class="wordmark"><img src="mark.svg" width="38" height="38" alt="">GTNH<span>_MODS</span><i></i></h1>
+    <div id="crew" role="group" data-label="team">
+      <div class="person"><span><img src="team/evgenwargold.png" alt=""></span><div>EvgenWarGold<small data-t="creator">Lead developer</small></div></div>
+      <div class="person"><span><img src="team/faotik.png" alt=""></span><div>Faotik<small data-t="helper">Lead assistant &amp; tester</small></div></div>
+      <div class="person"><span><img src="team/ru-gtnh.png" alt=""></span><div>RU GTNH<small data-t="support">Community support</small></div></div>
+    </div>
+    <div id="settings">
+      <div class="version"><b></b>Minecraft 1.7.10</div>
+      <div id="languages" role="group" data-label="language">
+        <button type="button" lang="en" data-lang="en" aria-label="English" title="English" aria-pressed="true">EN</button>
+        <button type="button" lang="ru" data-lang="ru" aria-label="Русский" title="Русский" aria-pressed="false">RU</button>
+      </div>
+    </div>
+  </div>
+  <div id="hotspots" role="group" data-label="openMod"></div>
+  <svg id="trace" aria-hidden="true"><path/><circle r="7"/><circle r="2.8"/></svg>
+  <button type="button" id="readout"><span class="scan-title"></span><span class="scan-desc"></span><span class="touch-help" data-t="touch">[ Open mod ]</span></button>
+</main>
+<main id="detail" hidden>
+  <section id="gallery" data-label="screenshots">
+    <div id="stage" tabindex="-1">
+      <button type="button" id="photograph" data-label="full" aria-haspopup="dialog">
+        <span class="image-layer"><img class="ambient" alt=""><img class="capture" alt=""></span>
+        <span class="image-layer" hidden><img class="ambient" alt=""><img class="capture" alt=""></span>
+      </button>
+      <div id="edge-shade"></div>
+      <div id="reel-name"></div>
+      <button class="home-control corner-close" data-label="back"><svg aria-hidden="true"><use href="#close"/></svg></button>
+      <div id="scrubber">
+        <span id="current-shot" aria-hidden="true">01</span>
+        <div class="rail">
+          <div id="ticks" aria-hidden="true"></div><i id="needle"></i>
+          <input type="range" min="0" max="1" value="0" step="1" id="scrub" aria-orientation="vertical" data-label="choose">
+        </div>
+        <span id="shot-count" aria-hidden="true"></span>
+      </div>
+      <div id="legend">
+        <div id="frame-copy" aria-live="polite" aria-atomic="true">
+          <span id="chapter-name"></span><p id="caption"></p>
+        </div>
+        <button type="button" id="clip" hidden><svg aria-hidden="true"><use href="#play"/></svg><span data-t="clip">Watch launch</span></button>
+      </div>
+      <div id="screen-actions">
+        <button type="button" id="enlarge" data-label="full"><svg aria-hidden="true"><use href="#expand"/></svg></button>
+        <a href="#overview" id="jump"><svg aria-hidden="true"><use href="#mouse"/></svg><span data-t="details">Mod details</span></a>
+      </div>
+      <div id="player" hidden>
+        <video playsinline muted controls preload="none"></video>
+        <button class="corner-close" data-label="close"><svg aria-hidden="true"><use href="#close"/></svg></button>
+      </div>
+    </div>
+  </section>
+  <section id="overview">
+    <div class="wrap story">
+      <div class="story-title">
+        <div id="tagline"></div>
+        <h1 id="name"></h1>
+        <p id="lead"></p>
+        <a class="download" href="#install" id="install-jump"><svg aria-hidden="true"><use href="#get"/></svg><span data-t="installJump"></span></a>
+      </div>
+      <div class="story-text">
+        <h2 id="story-title"></h2>
+        <div id="chapters"></div>
+        <p class="notice" id="disclosure"></p>
+      </div>
+    </div>
+  </section>
+  <section class="wrap section" id="features">
+    <div class="kicker"><span class="category" data-t="reference"></span><span class="current"></span></div>
+    <div class="feat-head"><h2 data-t="features"></h2><button id="toggle-groups" type="button"></button></div>
+    <div id="groups"></div>
+  </section>
+  <section id="extra" class="wrap section" hidden></section>
+  <section class="wrap section" id="install">
+    <div class="kicker"><span class="category" data-t="quick"></span><span class="current"></span></div>
+    <div class="start-grid">
+      <div><h2 data-t="installation"></h2><p id="req"></p>
+        <ol><li data-t="step1"></li><li><span data-t="step2a"></span><code>mods</code><span data-t="step2b"></span></li><li data-t="step3"></li></ol>
+      </div>
+      <div><h2 data-t="controls"></h2><dl id="keys"></dl><p id="hint"></p></div>
+    </div>
+    <div id="source"></div>
+    <div class="actions install-links">
+      <a id="jar" class="primary" href="#install"></a>
+      <a id="release" class="download" href="#install" data-t="release" target="_blank" rel="noopener"></a>
+      <a id="repo" href="https://github.com/evgengoldwar" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#github"/></svg><span data-t="source"></span></a>
+    </div>
+    <button type="button" id="return" class="home-control"><svg aria-hidden="true"><use href="#rewind"/></svg><span data-t="back">Back to mods</span><kbd>Esc</kbd></button>
+  </section>
+  <div class="rewind-fx" aria-hidden="true"></div>
+</main>
+<dialog id="viewer" data-label="screenshots">
+  <div class="dialogbar"><span id="view-title"></span><button data-label="close" type="button"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+  <div id="viewport"></div><div id="view-controls"><button id="prev" data-t="prev"></button><button id="zoom"></button><span id="page"></span><button id="next" data-t="next"></button></div>
+</dialog>
+<noscript>Enable JavaScript to view EvgenWarGold’s Minecraft mods.</noscript>
+</body></html>
